@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>上下文用量圆环 // Sidecar</title>
+  <script src="/preload.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1117;
+      --surface: #171a23;
+      --surface-2: #1e222e;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --ring-normal: #f8fafc;
+      --ring-track: rgba(148, 163, 184, 0.28);
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.1);
+      --text: #0f172a;
+      --muted: #64748b;
+      --ring-normal: #0f172a;
+      --ring-track: rgba(100, 116, 139, 0.25);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 14px;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .hero {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
+    .hero-ring {
+      width: 56px;
+      height: 56px;
+      flex-shrink: 0;
+    }
+
+    .hero-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .hero-pct {
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .hero-sub {
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+      display: flex;
+      margin-bottom: 10px;
+    }
+
+    .bar-seg {
+      height: 100%;
+      transition: width 220ms ease;
+    }
+
+    .bd-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .bd-item {
+      background: var(--surface-2);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .bd-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+    }
+
+    .bd-val {
+      margin-top: 3px;
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    select, input[type="number"] {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    select { flex: 1; min-width: 180px; }
+    input[type="number"] { width: 120px; text-align: right; }
+
+    button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    button:hover { border-color: rgba(56, 189, 248, 0.55); }
+    button.primary {
+      background: #e2e8f0;
+      color: #0f172a;
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    .limits-table {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .limit-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      background: var(--surface-2);
+      border-radius: 8px;
+    }
+
+    .limit-name {
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .limit-default {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .code-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+
+    .status-msg {
+      font-size: 11px;
+      color: var(--muted);
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="stack">
+    <section class="card">
+      <div class="card-head">
+        <span class="title">当前会话上下文占用</span>
+        <span class="badge" id="dataPortBadge">数据端口检查中…</span>
+      </div>
+
+      <div class="row" style="margin-bottom: 12px;">
+        <select id="convSelect" aria-label="选择会话"></select>
+        <button id="refreshBtn" type="button">刷新</button>
+        <a href="/preview" target="_blank" style="text-decoration:none;">
+          <button type="button">打开 1:1 预览页</button>
+        </a>
+      </div>
+
+      <div class="hero">
+        <svg class="hero-ring" viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r="18" fill="none" stroke="var(--ring-track)" stroke-width="5"></circle>
+          <circle id="heroArc" cx="24" cy="24" r="18" fill="none" stroke="var(--ring-normal)" stroke-width="5"
+                  stroke-dasharray="0 113.097" transform="rotate(-90 24 24)"></circle>
+        </svg>
+        <div class="hero-meta">
+          <div class="hero-pct" id="heroPct">0%</div>
+          <div class="hero-sub" id="heroSummary">0 / 1.05M · 剩余 1.05M</div>
+          <div class="hero-sub" id="heroModel">模型：—</div>
+        </div>
+      </div>
+
+      <div class="bar-track" id="barTrack"></div>
+      <div class="bd-list" id="bdList"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="title">模型上下文上限设置</span>
+        <button id="resetAllBtn" type="button">全部恢复默认</button>
+      </div>
+      <div class="limits-table" id="limitsList"></div>
+      <div class="row" style="margin-top: 8px; justify-content: space-between;">
+        <span class="status-msg" id="limitsMsg"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="title">Turbo 左侧圆环组件接口</span>
+        <button id="copySnippetBtn" type="button">复制加载代码</button>
+      </div>
+      <div class="code-box" id="snippetBox"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const apiFetch = (url, opts) =>
+        window.sidecar && typeof window.sidecar.fetch === 'function'
+          ? window.sidecar.fetch(url, opts)
+          : fetch(url, opts);
+
+      const CIRC = 2 * Math.PI * 18;
+      let selectedCid = new URLSearchParams(location.search).get('conversationId') || '';
+      let currentDataPort = 47321;
+
+      function fmtTokens(n) {
+        const v = Math.max(0, Number(n) || 0);
+        if (v >= 1000000) return (v / 1000000).toFixed(2).replace(/\.?0+$/, '') + 'M';
+        if (v >= 1000) return (v / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+        return String(Math.round(v));
+      }
+
+      function fmtPct(p) {
+        if (!p) return '0%';
+        if (p < 0.1) return p.toFixed(2) + '%';
+        if (p < 10) return p.toFixed(1) + '%';
+        return Math.round(p) + '%';
+      }
+
+      function renderContext(ctx) {
+        const used = ctx.usedTokens || 0;
+        const limit = ctx.limitTokens || 1048576;
+        const rawRatio = used / limit;
+        const clamped = Math.max(0, Math.min(1, rawRatio));
+        const visual = used > 0 ? Math.max(0.03, clamped) : 0;
+
+        let color = 'var(--ring-normal)';
+        if (rawRatio >= 0.95) color = 'var(--danger)';
+        else if (rawRatio >= 0.8) color = 'var(--warn)';
+
+        const arc = document.getElementById('heroArc');
+        arc.setAttribute('stroke-dasharray', `${(visual * CIRC).toFixed(2)} ${CIRC.toFixed(2)}`);
+        arc.setAttribute('stroke', color);
+
+        const pctEl = document.getElementById('heroPct');
+        pctEl.textContent = fmtPct(ctx.percent || 0);
+        pctEl.style.color = used > 0 ? color : 'var(--muted)';
+
+        document.getElementById('heroSummary').textContent =
+          `${fmtTokens(used)} / ${fmtTokens(limit)} · 剩余 ${fmtTokens(ctx.remainingTokens || 0)}`;
+        document.getElementById('heroModel').textContent =
+          `模型：${ctx.modelFamily || ctx.model || '未识别'}（来源：${ctx.source || 'empty'}）`;
+
+        const bd = Array.isArray(ctx.breakdown) ? ctx.breakdown : [];
+        let totalVisual = 0;
+        const segs = bd.map((item) => {
+          const vp = item.tokens > 0 ? Math.max(1.5, Math.min(100, (item.tokens / limit) * 100)) : 0;
+          totalVisual += vp;
+          return { ...item, vp };
+        });
+        if (totalVisual > 100) {
+          const s = 100 / totalVisual;
+          segs.forEach((x) => { x.vp *= s; });
+        }
+
+        document.getElementById('barTrack').innerHTML = segs
+          .map((s) => s.vp > 0 ? `<div class="bar-seg" style="width:${s.vp}%;background:${s.color}"></div>` : '')
+          .join('');
+
+        document.getElementById('bdList').innerHTML = segs
+          .map((s) => `
+            <div class="bd-item">
+              <div class="bd-label"><span class="dot" style="background:${s.color}"></span><span>${s.label}</span></div>
+              <div class="bd-val">${fmtTokens(s.tokens)} <span style="font-weight:400;color:var(--muted);font-size:11px;">(${Number(s.tokens).toLocaleString('en-US')})</span></div>
+            </div>
+          `)
+          .join('');
+      }
+
+      async function loadHealth() {
+        try {
+          const res = await apiFetch('/api/health');
+          const data = await res.json();
+          currentDataPort = data.dataPort || data.port || 47321;
+          document.getElementById('dataPortBadge').textContent = `数据端口 127.0.0.1:${currentDataPort}`;
+          document.getElementById('snippetBox').textContent =
+            `<script src="http://127.0.0.1:${currentDataPort}/client/composer-ring.js"><\/script>\n` +
+            `<script>window.AgyContextUsageRing?.autoMount({ apiBase: "http://127.0.0.1:${currentDataPort}" });<\/script>`;
+        } catch {
+          document.getElementById('dataPortBadge').textContent = '连接失败';
+        }
+      }
+
+      async function loadConversations() {
+        const res = await apiFetch('/api/conversations?limit=25');
+        const data = await res.json();
+        const list = data.conversations || [];
+        const sel = document.getElementById('convSelect');
+        sel.innerHTML = '<option value="">自动追踪最新活跃会话</option>' +
+          list.map((c) => `<option value="${c.conversationId}">${(c.title || c.conversationId).slice(0, 42)} (${fmtPct(c.percent)})</option>`).join('');
+        sel.value = selectedCid;
+      }
+
+      async function loadContext() {
+        const q = selectedCid ? `?conversationId=${encodeURIComponent(selectedCid)}` : '';
+        const res = await apiFetch('/api/context' + q);
+        const ctx = await res.json();
+        renderContext(ctx);
+      }
+
+      async function loadLimits() {
+        const res = await apiFetch('/api/limits');
+        const data = await res.json();
+        const listEl = document.getElementById('limitsList');
+        listEl.innerHTML = '';
+        for (const item of data.items || []) {
+          const row = document.createElement('div');
+          row.className = 'limit-row';
+          row.innerHTML = `
+            <div>
+              <div class="limit-name">${item.family}</div>
+              <div class="limit-default">默认 ${Number(item.defaultLimitTokens).toLocaleString('en-US')}${item.isCustom ? ' · 已自定义' : ''}</div>
+            </div>
+            <div class="row">
+              <input type="number" min="1000" step="1000" value="${item.effectiveLimitTokens}" />
+              <button type="button" class="primary">保存</button>
+              ${item.isCustom ? '<button type="button" data-reset="1">恢复</button>' : ''}
+            </div>
+          `;
+          const input = row.querySelector('input');
+          const saveBtn = row.querySelector('button.primary');
+          saveBtn.addEventListener('click', async () => {
+            const val = Number(input.value);
+            if (!Number.isFinite(val) || val <= 0) return;
+            await apiFetch('/api/limits', {
+              method: 'POST',
+              body: JSON.stringify({ overrides: { [item.family]: Math.round(val) } }),
+            });
+            document.getElementById('limitsMsg').textContent = `已保存 ${item.family} 上限为 ${Math.round(val).toLocaleString('en-US')}`;
+            await Promise.all([loadLimits(), loadContext()]);
+          });
+          const resetBtn = row.querySelector('[data-reset="1"]');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', async () => {
+              await apiFetch('/api/limits?model=' + encodeURIComponent(item.family), { method: 'DELETE' });
+              document.getElementById('limitsMsg').textContent = `已恢复 ${item.family} 默认上限`;
+              await Promise.all([loadLimits(), loadContext()]);
+            });
+          }
+          listEl.appendChild(row);
+        }
+      }
+
+      document.getElementById('convSelect').addEventListener('change', (e) => {
+        selectedCid = e.target.value;
+        loadContext();
+      });
+
+      document.getElementById('refreshBtn').addEventListener('click', () => {
+        loadConversations();
+        loadContext();
+      });
+
+      document.getElementById('resetAllBtn').addEventListener('click', async () => {
+        await apiFetch('/api/limits', { method: 'DELETE' });
+        document.getElementById('limitsMsg').textContent = '已恢复全部模型默认上限';
+        await Promise.all([loadLimits(), loadContext()]);
+      });
+
+      document.getElementById('copySnippetBtn').addEventListener('click', async () => {
+        const text = document.getElementById('snippetBox').textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          document.getElementById('copySnippetBtn').textContent = '已复制';
+          setTimeout(() => { document.getElementById('copySnippetBtn').textContent = '复制加载代码'; }, 1500);
+        } catch {}
+      });
+
+      Promise.all([loadHealth(), loadConversations(), loadContext(), loadLimits()]);
+      setInterval(loadContext, 3000);
+    })();
+  </script>
+</body>
+</html>

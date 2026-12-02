@@ -1,0 +1,7 @@
+{
+  "name": "agy-context-usage",
+  "displayName": "上下文用量圆环",
+  "description": "实时监测 Antigravity 当前会话上下文窗口占用比例与构成拆解（新输入、缓存读取、最近输出），支持自定义模型上限并提供 Turbo 左侧圆环组件与 Sidecar 控制面板。",
+  "logo": "assets/logo.svg",
+  "version": "1.0.0"
+}

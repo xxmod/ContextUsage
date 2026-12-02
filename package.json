@@ -1,0 +1,17 @@
+{
+  "name": "agy-context-usage",
+  "version": "1.0.0",
+  "description": "Antigravity 上下文用量圆环插件与实时数据服务",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node sidecars/context_usage/server.js",
+    "install:agy": "node scripts/agy-chat-injector.mjs install",
+    "repair:agy": "node scripts/agy-chat-injector.mjs repair",
+    "status:agy": "node scripts/agy-chat-injector.mjs status",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

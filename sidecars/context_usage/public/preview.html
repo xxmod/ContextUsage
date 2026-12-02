@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity 聊天框 1:1 预览 // 上下文用量圆环</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #0d0e11;
+      color: #e5e7eb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      gap: 28px;
+    }
+
+    .toolbar {
+      width: 100%;
+      max-width: 820px;
+      background: #14161c;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: #0d0e11;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: #9ca3af;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: #232732;
+      color: #f9fafb;
+      font-weight: 600;
+    }
+
+    .preset-btn {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #1b1e26;
+      color: #d1d5db;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .preset-btn:hover {
+      border-color: rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 220px;
+      font-size: 12px;
+      color: #9ca3af;
+    }
+
+    .slider-wrap input[type="range"] {
+      flex: 1;
+      accent-color: #f8fafc;
+    }
+
+    select {
+      background: #1b1e26;
+      color: #e5e7eb;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+
+    /* 1:1 AGY Composer Shell */
+    .agy-composer-outer {
+      width: 100%;
+      max-width: 820px;
+      background: #141518;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 16px;
+      padding: 8px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .agy-context-strip {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 4px 10px 8px;
+      font-size: 12px;
+      color: #9ca3af;
+    }
+
+    .agy-context-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: default;
+    }
+
+    .agy-input-card {
+      background: #1a1b1f;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      padding: 12px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .agy-textarea {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #e5e7eb;
+      font-size: 13.5px;
+      font-family: inherit;
+      resize: none;
+      min-height: 24px;
+    }
+
+    .agy-textarea::placeholder {
+      color: #6b7280;
+    }
+
+    .agy-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .agy-footer-left,
+    .agy-footer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .agy-icon-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: #9ca3af;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    .agy-model-btn {
+      border: none;
+      background: transparent;
+      color: #9ca3af;
+      font-size: 12.5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      padding: 3px 6px;
+      border-radius: 6px;
+    }
+
+    .agy-model-btn strong {
+      color: #6b7280;
+      font-weight: 500;
+    }
+
+    .agy-turbo-btn {
+      border: none;
+      background: transparent;
+      color: #9ca3af;
+      font-size: 12.5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .agy-turbo-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: #e5e7eb;
+    }
+
+    .agy-send-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: none;
+      background: #f8fafc;
+      color: #0f172a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar" data-agy-preview-controls="true">
+    <div class="toolbar-row">
+      <div class="seg-group">
+        <button type="button" class="seg-btn active" id="modeRealBtn">真实 AGY 会话数据</button>
+        <button type="button" class="seg-btn" id="modeSimBtn">交互模拟模式</button>
+      </div>
+      <div id="realControls">
+        <select id="convPicker" aria-label="选择真实会话"></select>
+      </div>
+      <div id="simControls" style="display:none; align-items:center; gap:8px;">
+        <select id="simModelPicker">
+          <option value="Gemini 4 Neon">Gemini 4 Neon (1M)</option>
+          <option value="Claude Opus 4.6">Claude Opus 4.6 (200K)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="toolbar-row" id="simBar" style="display:none;">
+      <div class="slider-wrap">
+        <span>占用率</span>
+        <input type="range" id="simSlider" min="0" max="100" step="1" value="0" />
+        <span id="simPctText" style="min-width:36px;color:#f8fafc;">0%</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="preset-btn" data-pct="0">0%</button>
+        <button type="button" class="preset-btn" data-pct="4">4%</button>
+        <button type="button" class="preset-btn" data-pct="52">52%</button>
+        <button type="button" class="preset-btn" data-pct="86">86%</button>
+        <button type="button" class="preset-btn" data-pct="97">97%</button>
+        <button type="button" class="preset-btn" data-pct="100">100%</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1:1 复刻 AGY 聊天输入框 -->
+  <div class="agy-composer-outer">
+    <div class="agy-context-strip">
+      <span class="agy-context-chip">🖥 This Computer ⌄</span>
+      <span class="agy-context-chip">📁 ContextUsage ⌄</span>
+      <span class="agy-context-chip">💻 Local Checkout ⌄</span>
+    </div>
+    <div class="agy-input-card">
+      <textarea class="agy-textarea" rows="1" placeholder="Ask anything, @ to mention, / for actions"></textarea>
+      <div class="agy-footer">
+        <div class="agy-footer-left">
+          <button type="button" class="agy-icon-btn" title="添加">+</button>
+          <button type="button" class="agy-model-btn">
+            <strong>Orchestrator</strong>
+            <span id="composerModelLabel">Gemini 4 Neon High ⌄</span>
+          </button>
+        </div>
+        <div class="agy-footer-right">
+          <!-- 圆环将自动挂载在这个 Turbo 按钮的左侧 -->
+          <button type="button" class="agy-turbo-btn" data-agy-turbo-anchor="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z"/>
+            </svg>
+            <span>Turbo</span>
+            <span style="font-size:10px;opacity:.7">⌄</span>
+          </button>
+          <button type="button" class="agy-icon-btn" title="语音">🎙</button>
+          <button type="button" class="agy-send-btn" title="发送">✦</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="hint">将鼠标悬停在 Turbo 左侧圆环上可查看分段横条与精确 Token 明细；点击圆环可固定浮层。</p>
+
+  <script src="/client/composer-ring.js"></script>
+  <script>
+    (function () {
+      const apiBase = location.origin;
+      const ringHandle = window.AgyContextUsageRing.autoMount({ apiBase });
+
+      let mode = 'real';
+      const modeRealBtn = document.getElementById('modeRealBtn');
+      const modeSimBtn = document.getElementById('modeSimBtn');
+      const realControls = document.getElementById('realControls');
+      const simControls = document.getElementById('simControls');
+      const simBar = document.getElementById('simBar');
+      const simSlider = document.getElementById('simSlider');
+      const simModelPicker = document.getElementById('simModelPicker');
+
+      function applySim(pct) {
+        const model = simModelPicker.value;
+        const limitTokens = model.includes('Claude') ? 200000 : 1048576;
+        const usedTokens = Math.round((pct / 100) * limitTokens);
+        const cacheReadTokens = Math.round(usedTokens * 0.68);
+        const inputTokens = Math.round(usedTokens * 0.24);
+        const outputTokens = Math.max(0, usedTokens - cacheReadTokens - inputTokens);
+
+        document.getElementById('simPctText').textContent = pct + '%';
+        document.getElementById('composerModelLabel').textContent = model + ' ⌄';
+
+        ringHandle.updateManual({
+          model,
+          modelFamily: model,
+          usedTokens,
+          limitTokens,
+          inputTokens,
+          cacheReadTokens,
+          outputTokens,
+          percent: pct,
+        });
+      }
+
+      modeRealBtn.addEventListener('click', () => {
+        mode = 'real';
+        modeRealBtn.classList.add('active');
+        modeSimBtn.classList.remove('active');
+        realControls.style.display = '';
+        simControls.style.display = 'none';
+        simBar.style.display = 'none';
+        ringHandle.setPaused(false);
+      });
+
+      modeSimBtn.addEventListener('click', () => {
+        mode = 'sim';
+        modeSimBtn.classList.add('active');
+        modeRealBtn.classList.remove('active');
+        realControls.style.display = 'none';
+        simControls.style.display = 'flex';
+        simBar.style.display = 'flex';
+        ringHandle.setPaused(true);
+        applySim(Number(simSlider.value));
+      });
+
+      simSlider.addEventListener('input', () => {
+        if (mode === 'sim') applySim(Number(simSlider.value));
+      });
+
+      simModelPicker.addEventListener('change', () => {
+        if (mode === 'sim') applySim(Number(simSlider.value));
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pct = Number(btn.getAttribute('data-pct'));
+          simSlider.value = String(pct);
+          if (mode === 'sim') applySim(pct);
+        });
+      });
+
+      fetch(apiBase + '/api/conversations?limit=20')
+        .then((r) => r.json())
+        .then((data) => {
+          const sel = document.getElementById('convPicker');
+          sel.innerHTML = '<option value="">自动追踪最新活跃会话</option>' +
+            (data.conversations || []).map((c) => `<option value="${c.conversationId}">${(c.title || c.conversationId).slice(0, 38)}</option>`).join('');
+          sel.addEventListener('change', () => ringHandle.setConversationId(sel.value));
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>
